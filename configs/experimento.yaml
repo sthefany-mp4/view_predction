@@ -1,0 +1,11 @@
+dataset: lingbow/tiktok-video-engagement-200k
+revisao_dataset: null
+limite_seguidores: 20000
+dia_alvo: 30
+janelas:
+  3: [0, 1, 2]
+  5: [0, 1, 2, 3, 4]
+  7: [0, 1, 2, 3, 4, 5, 6]
+inicio_validacao: null
+inicio_teste: null
+semente: 42

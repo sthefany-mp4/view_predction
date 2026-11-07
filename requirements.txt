@@ -1,0 +1,11 @@
+pandas==2.2.3
+numpy==1.26.4
+pyarrow==19.0.1
+huggingface_hub==0.29.3
+scikit-learn==1.6.1
+lightgbm==4.6.0
+torch==2.6.0
+matplotlib==3.9.4
+seaborn==0.13.2
+PyYAML==6.0.2
+ipykernel==6.29.5
