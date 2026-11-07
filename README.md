@@ -2,30 +2,22 @@
 
 Este projeto estima o total acumulado de visualizações no dia 30 a partir de 3, 5 ou 7 observações iniciais. A análise principal considera criadores com até 20 mil seguidores no dia da postagem.
 
-## 1. Preparar o ambiente no Windows
+## 1. Clonar e configurar no Windows
 
-Abra o PowerShell na pasta do projeto:
-
-```powershell
-Set-Location -LiteralPath 'C:\Users\kaioa\OneDrive\Área de Trabalho\deepLearning'
-```
-
-Se a pasta `.venv` já existe, use o ambiente atual. Para criar um ambiente do zero, com o Python 3.9 de 64 bits instalado:
+Você precisa do Git, do Python 3.9 de 64 bits e de acesso à internet para instalar os pacotes e baixar a base. Abra o PowerShell na pasta onde deseja salvar o projeto. Substitua `<URL_DO_REPOSITORIO>` pela URL de clonagem.
 
 ```powershell
+git clone "<URL_DO_REPOSITORIO>" deepLearning
+Set-Location -LiteralPath .\deepLearning
 py -3.9 -m venv .venv
-```
 
-Use o executável do ambiente virtual diretamente em todos os passos:
-
-```powershell
 $python = '.\.venv\Scripts\python.exe'
 & $python --version
 & $python -m pip install -r requirements.txt
 & $python -m pip check
 ```
 
-A versão de Matplotlib fixada no projeto, `3.9.4`, funciona com o Python 3.9 no Windows de 64 bits. O download da base e a instalação de pacotes precisam de acesso à internet.
+Os comandos usam diretamente o Python da `.venv`. Se você abrir outro terminal, volte à raiz do projeto e defina `$python` novamente antes de continuar.
 
 ## 2. Preparar os dados
 
