@@ -109,7 +109,7 @@ def executar(dados, dias, conjunto, formulacao, modelos, semente):
         contexto = np.empty((len(dados), 0))
     scaler = StandardScaler().fit(seq[treino].reshape(-1, seq.shape[2]))
     seq = scaler.transform(seq.reshape(-1, seq.shape[2])).reshape(seq.shape)
-    tabular = np.concatenate([seq.reshape(len(dados), -1), contexto], axis=1)
+    tabular = pd.DataFrame(np.concatenate([seq.reshape(len(dados), -1), contexto], axis=1))
     y = np.log1p(alvo if formulacao == "total" else np.maximum(alvo - ultimo, 0))
     for nome in modelos:
         if nome == "ultimo":
@@ -135,10 +135,55 @@ def executar(dados, dias, conjunto, formulacao, modelos, semente):
         )
 
 
-def treinar(amostra, modelos, conjuntos, formulacao, autores_novos=False):
+def carregar_divisao_criadores(pasta, cfg):
+    partes = []
+    autores_anteriores = set()
+    videos_anteriores = set()
+    dias = sorted({dia for janela in cfg["janelas"].values() for dia in janela})
+    entradas = [f"{contador}_{dia}" for contador in CONTADORES for dia in dias]
+    obrigatorias = ["video_id", "author_id", "create_date", "follower_count",
+                    "data_alvo", "alvo", *PERFIL, *CONTEUDO, *entradas]
+    for divisao in ("treino", "validacao", "teste"):
+        dados = pd.read_parquet(pasta / f"{divisao}.parquet")
+        faltantes = set(obrigatorias) - set(dados.columns)
+        if faltantes:
+            raise ValueError(f"Colunas ausentes em {divisao}: {sorted(faltantes)}")
+        if dados.empty or dados[["video_id", "author_id"]].isna().any().any():
+            raise ValueError(f"Divisão vazia ou identificadores ausentes: {divisao}")
+        if "divisao" in dados and not dados["divisao"].eq(divisao).all():
+            raise ValueError(f"Rótulos incompatíveis com o arquivo de {divisao}.")
+        autores = set(dados["author_id"].astype(str))
+        videos = set(dados["video_id"].astype(str))
+        if autores & autores_anteriores or videos & videos_anteriores:
+            raise ValueError("Há criadores ou vídeos compartilhados entre as divisões.")
+        if dados["video_id"].astype(str).duplicated().any():
+            raise ValueError(f"Vídeos duplicados em {divisao}.")
+        valores = dados[[*entradas, "alvo"]].to_numpy(dtype=float)
+        if not np.isfinite(valores).all() or (valores < 0).any():
+            raise ValueError(f"Contadores ausentes, negativos ou não finitos em {divisao}.")
+        if not dados["follower_count"].between(0, cfg["limite_seguidores"]).all():
+            raise ValueError(f"O recorte de seguidores do YAML diverge de {divisao}.")
+        if not ((dados["data_alvo"] - dados["create_date"]).dt.days == cfg["dia_alvo"]).all():
+            raise ValueError(f"Datas do alvo incompatíveis com o YAML em {divisao}.")
+        autores_anteriores.update(autores)
+        videos_anteriores.update(videos)
+        partes.append(dados.assign(divisao=divisao))
+        print(f"{divisao}: {len(dados):,} vídeos | {len(autores):,} criadores", flush=True)
+    base = pd.concat(partes, ignore_index=True)
+    return pd.concat([base.assign(janela=int(janela), amostra="comum")
+                      for janela in cfg["janelas"]], ignore_index=True)
+
+
+def treinar(amostra, modelos, conjuntos, formulacao, autores_novos=False,
+            divisao="cronologica"):
     cfg = configuracao()
-    janelas = pd.read_parquet(PROCESSADOS / "janelas.parquet")
-    janelas = janelas[janelas["amostra"].eq(amostra)]
+    if divisao == "criador":
+        if amostra != "comum" or autores_novos:
+            raise ValueError("A divisão por criador usa --amostra comum e já reserva autores exclusivos.")
+        janelas = carregar_divisao_criadores(RAIZ / "dados" / "divisao_por_criador", cfg)
+    else:
+        janelas = pd.read_parquet(PROCESSADOS / "janelas.parquet")
+        janelas = janelas[janelas["amostra"].eq(amostra)]
     if autores_novos:
         autores = sorted(janelas.loc[janelas["divisao"].eq("teste"), "author_id"].unique())
         rng = np.random.default_rng(cfg["semente"])
@@ -155,7 +200,14 @@ def treinar(amostra, modelos, conjuntos, formulacao, autores_novos=False):
     SAIDA.mkdir(parents=True, exist_ok=True)
     sufixo = "_autores_novos" if autores_novos else ""
     caminho = SAIDA / f"{amostra}_{formulacao}{sufixo}.parquet"
-    pd.concat(partes, ignore_index=True).to_parquet(caminho, index=False)
+    if divisao == "criador":
+        caminho = SAIDA / f"criadores_{amostra}_{formulacao}.parquet"
+    resultado = pd.concat(partes, ignore_index=True)
+    if not np.isfinite(resultado["previsto"]).all():
+        raise ValueError("O treinamento produziu previsões não finitas.")
+    temporario = caminho.with_suffix(".parquet.tmp")
+    resultado.to_parquet(temporario, index=False)
+    temporario.replace(caminho)
     print(caminho)
 
 
@@ -167,6 +219,8 @@ if __name__ == "__main__":
                         default=["trafego", "perfil", "conteudo"])
     parser.add_argument("--formulacao", choices=["total", "restante"], default="total")
     parser.add_argument("--autores-novos", action="store_true")
+    parser.add_argument("--divisao", choices=["cronologica", "criador"], default="cronologica")
     args = parser.parse_args()
-    treinar(args.amostra, args.modelos, args.atributos, args.formulacao, args.autores_novos)
+    treinar(args.amostra, args.modelos, args.atributos, args.formulacao,
+            args.autores_novos, args.divisao)
 

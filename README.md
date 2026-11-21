@@ -67,3 +67,16 @@ Abra a pasta do projeto no VS Code com suporte a Jupyter. Em cada notebook, sele
 1. `notebooks/01_cobertura_e_qualidade.ipynb` mostra a cobertura por dia e o tamanho das amostras. Rode depois da preparação dos dados.
 2. `notebooks/02_dinamica_das_visualizacoes.ipynb` analisa os ganhos diários, os picos, a desaceleração e a transição do dia 29 para o dia 30. Rode depois da preparação dos dados.
 3. `notebooks/03_comparacao_das_previsoes.ipynb` compara os erros por modelo e janela. Rode depois do treinamento. Por padrão, ele lê `comum_total.parquet`; para visualizar outro experimento, ajuste a variável `arquivo` na primeira célula de código.
+
+## 5. Retreinar com a divisão por criador
+
+Use os arquivos `treino.parquet`, `validacao.parquet` e `teste.parquet` já preparados em `dados/divisao_por_criador/`. As proporções são definidas pelos criadores, com estratificação por faixa de seguidores. Esse cenário avalia criadores exclusivos entre conjuntos e não impõe corte cronológico. O script valida identificadores, sobreposição de autores, contadores e compatibilidade com o recorte do YAML antes do treino.
+
+Na raiz do projeto, execute:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\treinar_modelos.py --divisao criador
+.\.venv\Scripts\python.exe scripts\avaliar_previsoes.py resultados\previsoes\criadores_comum_total.parquet
+```
+
+O treinamento usa as três janelas, os três conjuntos de atributos e os seis modelos existentes. O YAML deve corresponder à amostra já salva, incluindo o limite de 20 mil seguidores. As previsões ficam em `resultados/previsoes/criadores_comum_total.parquet`. Os CSVs recebem o prefixo `criadores_comum_total` em `resultados/metricas/`. Repetir esse cenário substitui seus próprios resultados. Para visualizar o cenário nos notebooks, atualize os caminhos das previsões e dos CSVs nas células correspondentes.
