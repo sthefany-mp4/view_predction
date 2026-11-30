@@ -1,13 +1,123 @@
-# Previsão de visualizações no TikTok
 
-Este projeto estima o total acumulado de visualizações no dia 30 a partir de 3, 5 ou 7 observações iniciais. A análise principal considera criadores com até 20 mil seguidores no dia da postagem.
+# View Growth Dynamics and Early Popularity Prediction of TikTok Videos
 
-## 1. Clonar e configurar no Windows
+This repository contains the source code and experimental notebooks associated with the study **View Growth Dynamics and Early Popularity Prediction of TikTok Videos**, developed within the Postgraduate Program in Electrical Engineering (PPGEEL) at the State University of Amazonas (UEA), Brazil.
 
-Você precisa do Git, do Python 3.9 de 64 bits e de acesso à internet para instalar os pacotes e baixar a base. Abra o PowerShell na pasta onde deseja salvar o projeto. Substitua `<URL_DO_REPOSITORIO>` pela URL de clonagem.
+## Authors
+
+- Sthefany do Socorro Souza da Silva
+- Kaio Alexandre Silva Lima
+- Tiago Eugenio de Melo
+
+## 1. Overview
+
+This study investigates the temporal dynamics of TikTok video popularity and predicts cumulative views on day 30 using three, five, or seven daily observations. The analysis focuses on videos posted by creators with at most 20,000 followers.
+
+The experimental evaluation includes:
+
+- Daily view growth, observed peaks, and sustained deceleration.
+- Three observation windows: days 0–2, 0–4, and 0–6.
+- Three feature sets combining traffic, creator profile, and content attributes.
+- Two baselines and four trained models.
+- Creator-disjoint training, validation, and test sets.
+- Paired statistical comparisons using creator-level bootstrap.
+- Sensitivity analysis of high-view-count videos.
+
+## 2. Dataset
+
+The experiments use the [TikTok Creator and Video Engagement (200K)](https://huggingface.co/datasets/lingbow/tiktok-video-engagement-200k) dataset, available on Hugging Face under the Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) license.
+
+| Dataset characteristic | Value |
+|---|---:|
+| Total videos | 209,543 |
+| Total creators | 1,872 |
+| Videos from creators with at most 20,000 followers | 124,894 |
+| Videos with complete day 1–30 view records | 22,503 |
+| Eligible trajectories for peak analysis | 22,336 |
+| Common prediction sample | 19,701 |
+
+The dataset revision used in the study is:
+
+`ef0da889e05dea58754bc0ce2d0e2ed6b697fdf2`
+
+The original dataset files are downloaded during data preparation.
+
+## 3. Repository Structure
+
+```text
+.
+├── configs/
+│   └── experimento.yaml
+├── dados/
+│   ├── brutos/
+│   ├── processados/
+│   └── divisao_por_criador/
+├── notebooks/
+│   ├── 01_cobertura_e_qualidade.ipynb
+│   ├── 02_dinamica_das_visualizacoes.ipynb
+│   ├── 03_comparacao_das_previsoes.ipynb
+│   ├── 04_divisao_por_criador.ipynb
+│   └── 05_sensibilidade_videos_extremos.ipynb
+├── resultados/
+│   ├── previsoes/
+│   ├── metricas/
+│   └── sensibilidade_criadores/
+├── scripts/
+│   ├── preparar_dados.py
+│   ├── montar_janelas.py
+│   ├── treinar_modelos.py
+│   └── avaliar_previsoes.py
+├── .gitignore
+├── requirements.txt
+└── README.md
+```
+
+- `configs/`: experimental configuration.
+- `dados/`: raw data, processed data, and experimental splits.
+- `notebooks/`: exploratory analysis and experimental evaluation.
+- `resultados/`: predictions, evaluation metrics, and sensitivity analysis.
+- `scripts/`: data preparation, model training, and evaluation.
+
+Some data and result directories are populated during execution.
+
+## 4. Computational Environment
+
+The experiments were conducted using the following environment:
+
+| Component | Specification |
+|---|---|
+| Operating system | Windows 11 (64-bit) |
+| Processor | Intel Core i5-13420H |
+| CPU cores / threads | 8 / 12 |
+| RAM | Approximately 16 GB |
+| Python | 3.9.13 (64-bit) |
+| pandas | 2.2.3 |
+| NumPy | 1.26.4 |
+| PyArrow | 19.0.1 |
+| huggingface_hub | 0.29.3 |
+| scikit-learn | 1.6.1 |
+| LightGBM | 4.6.0 |
+| PyTorch | 2.6.0 |
+| SciPy | 1.13.1 |
+| Matplotlib | 3.9.4 |
+| seaborn | 0.13.2 |
+| PyYAML | 6.0.2 |
+| ipykernel | 6.29.5 |
+
+Neural networks were trained on CPU without CUDA acceleration. LightGBM used two processing threads.
+
+The reported training time was less than ten minutes. This value represents an approximate reported duration rather than a controlled per-model runtime measurement.
+
+## 5. Installation
+
+The following instructions are intended for Windows using PowerShell.
+
+Git, Python 3.9 (64-bit), and internet access are required.
+
+Clone the repository and create a virtual environment:
 
 ```powershell
-git clone "<URL_DO_REPOSITORIO>" deepLearning
+git clone "<REPOSITORY_URL>" deepLearning
 Set-Location -LiteralPath .\deepLearning
 py -3.9 -m venv .venv
 
@@ -17,40 +127,211 @@ $python = '.\.venv\Scripts\python.exe'
 & $python -m pip check
 ```
 
-Os comandos usam diretamente o Python da `.venv`. Se você abrir outro terminal, volte à raiz do projeto e defina `$python` novamente antes de continuar.
+Replace `<REPOSITORY_URL>` with the repository cloning URL.
 
-## 2. Preparar os dados
+The commands use the Python executable directly from the virtual environment. When opening a new terminal, return to the repository root and redefine `$python` before continuing.
+
+## 6. Data Preparation
+
+Before running the experiments, verify that `configs/experimento.yaml` specifies the dataset revision used in the article and the follower-count threshold of 20,000.
+
+The dataset revision should be configured as follows:
+
+```yaml
+revisao_dataset: "ef0da889e05dea58754bc0ce2d0e2ed6b697fdf2"
+```
+
+Run the data preparation scripts:
 
 ```powershell
 & $python scripts\preparar_dados.py
 & $python scripts\montar_janelas.py
 ```
 
-O primeiro script baixa os três arquivos Parquet do Hugging Face em `dados/brutos/` e prepara as tabelas em `dados/processados/`. O segundo monta as janelas e salva `dados/processados/janelas.parquet`, com a amostra comum, as amostras por janela e a divisão cronológica entre treino, validação e teste.
+The first script downloads the following Parquet files from Hugging Face:
 
-Se quiser fixar uma revisão da base para reproduzir a coleta, copie o valor de `dados/processados/revisao_dataset.txt` para `revisao_dataset` em `configs/experimento.yaml`. O YAML também controla o limite de seguidores, as janelas e as datas de corte. Quando as datas estão em branco, o script escolhe os cortes a partir da amostra comum. Se uma divisão ficar vazia, ajuste os cortes para que haja tempo de observar o dia 30 dos vídeos usados em treino e validação.
+- `videos.parquet`
+- `engagement_daily.parquet`
+- `creator_daily.parquet`
 
-## 3. Treinar e avaliar os modelos
+Raw data are stored in `dados/brutos/`, while processed data are stored in `dados/processados/`.
 
-Para verificar rapidamente o fluxo com as duas referências simples e Ridge:
+The second script constructs the observation windows and saves `dados/processados/janelas.parquet`, including the common sample, window-specific samples, and chronological experimental splits.
+
+The dataset revision used during preparation is recorded in `dados/processados/revisao_dataset.txt`.
+
+## 7. Main Experiment: Creator-Disjoint Evaluation
+
+The results reported in the article were obtained using a creator-disjoint evaluation protocol.
+
+Creators were stratified into ten follower-count ranges and assigned to training, validation, and test sets in approximate proportions of 70%, 20%, and 10%, respectively, using a random seed of 42.
+
+| Set | Creators | Videos |
+|---|---:|---:|
+| Training | 828 | 13,965 |
+| Validation | 238 | 3,998 |
+| Test | 117 | 1,738 |
+| **Total** | **1,183** | **19,701** |
+
+No creator appears in more than one experimental set. Publication periods may overlap across sets.
+
+### 7.1. Creator-Based Split
+
+After data preparation, execute:
+
+`notebooks/04_divisao_por_criador.ipynb`
+
+The creator-disjoint experiment requires the following files:
+
+```text
+dados/divisao_por_criador/treino.parquet
+dados/divisao_por_criador/validacao.parquet
+dados/divisao_por_criador/teste.parquet
+```
+
+Before training, ensure that these files are available and that the experimental configuration matches the prepared sample, including the follower-count threshold of 20,000.
+
+### 7.2. Model Training and Evaluation
+
+Run the main experiment:
+
+```powershell
+& $python scripts\treinar_modelos.py --divisao criador
+& $python scripts\avaliar_previsoes.py resultados\previsoes\criadores_comum_total.parquet
+```
+
+The training script validates identifiers, creator overlap, engagement counts, and compatibility with the experimental configuration.
+
+Predictions are saved to:
+
+`resultados/previsoes/criadores_comum_total.parquet`
+
+Evaluation metrics and paired comparisons are saved in `resultados/metricas/` using the prefix `criadores_comum_total`.
+
+Repeating the experiment replaces its previously generated results.
+
+### 7.3. Observation Windows
+
+| Observations | Input period | Prediction target |
+|---:|---|---|
+| 3 | Days 0–2 | Day-30 cumulative views |
+| 5 | Days 0–4 | Day-30 cumulative views |
+| 7 | Days 0–6 | Day-30 cumulative views |
+
+### 7.4. Feature Sets
+
+| Feature set | Attributes |
+|---|---|
+| T | Cumulative views, likes, shares, daily changes in views and likes, and likes-to-views ratio |
+| T + P | Traffic features, follower count, and total account likes |
+| T + P + C | Traffic and profile features, topic labels, and six emotion scores |
+
+### 7.5. Prediction Models
+
+The evaluated approaches are:
+
+- Last-observation baseline
+- Historical-gain baseline
+- Ridge regression
+- LightGBM
+- Multilayer Perceptron (MLP)
+- Long Short-Term Memory (LSTM)
+
+### 7.6. Evaluation Metrics
+
+Model performance is evaluated using:
+
+- Mean Absolute Error (MAE)
+- Median Absolute Error (MedAE)
+- 90th percentile of absolute error (P90)
+- Coefficient of determination (R²)
+- Mean signed prediction error (Bias)
+
+Paired comparisons use 1,000 creator-level bootstrap replicates with seed 42 and 95% confidence intervals. Negative MAE differences favor the candidate configuration.
+
+## 8. Experimental Notebooks
+
+Open the repository in VS Code with Jupyter support. Select the Python kernel associated with `.venv\Scripts\python.exe` and execute the notebook cells in order.
+
+| Notebook | Purpose |
+|---|---|
+| `01_cobertura_e_qualidade.ipynb` | Dataset coverage, data quality, and analytical samples |
+| `02_dinamica_das_visualizacoes.ipynb` | Daily view growth, observed peaks, and sustained deceleration |
+| `03_comparacao_das_previsoes.ipynb` | Prediction performance, feature comparisons, and paired statistical analysis |
+| `04_divisao_por_criador.ipynb` | Stratified creator-disjoint experimental split |
+| `05_sensibilidade_videos_extremos.ipynb` | Sensitivity analysis of high-view-count videos |
+
+### Execution Order
+
+To reproduce the main experiment reported in the article:
+
+1. Run the data preparation scripts described in Section 6.
+2. Execute notebook 01 to inspect dataset coverage and quality.
+3. Execute notebook 04 to prepare the creator-disjoint split.
+4. Execute notebook 02 to analyze view growth dynamics.
+5. Train and evaluate the models using the creator-disjoint protocol described in Section 7.
+6. Execute notebook 03 to compare prediction performance.
+7. Execute notebook 05 to perform sensitivity analysis.
+
+The prediction evaluation notebooks must use the creator-disjoint prediction file:
+
+`resultados/previsoes/criadores_comum_total.parquet`
+
+Update notebook input paths when necessary.
+
+The sensitivity analysis outputs are stored in:
+
+`resultados/sensibilidade_criadores/`
+
+The sensitivity analysis evaluates test subsets restricted to the training-set 99th and 95th percentiles of day-30 views, without retraining the models.
+
+## 9. Main Results
+
+Among the 22,336 eligible trajectories, 71.73% reached their highest observed daily view gain on day 2.
+
+The LSTM achieved the lowest observed MAE across the three observation windows in the full test set.
+
+| Observations | Model | Features | MAE (views) |
+|---:|---|---|---:|
+| 3 | LSTM | T | 2,376.19 |
+| 5 | LSTM | T + P + C | 1,538.07 |
+| 7 | LSTM | T + P | 1,495.73 |
+
+Although the seven-observation LSTM achieved the lowest observed MAE, its advantage over the historical-gain baseline remained inconclusive.
+
+Additional creator and content features did not consistently improve prediction performance.
+
+Sensitivity analysis demonstrated that high-view-count videos substantially influenced model rankings.
+
+In the subset restricted to videos at or below the training-set 95th percentile of day-30 views, traffic-only Ridge regression achieved the lowest MAE across all observation windows.
+
+## 10. Additional Experiments
+
+The repository also supports experimental scenarios beyond the main creator-disjoint evaluation.
+
+### 10.1. Chronological Evaluation
+
+A reduced experiment can be used to verify the training and evaluation pipeline:
 
 ```powershell
 & $python scripts\treinar_modelos.py --modelos ultimo historico ridge --atributos trafego
 & $python scripts\avaliar_previsoes.py resultados\previsoes\comum_total.parquet
 ```
 
-Para rodar o experimento principal com as duas referências, Ridge, LightGBM, MLP e LSTM nas três janelas:
+To evaluate all models and observation windows under the default chronological protocol:
 
 ```powershell
 & $python scripts\treinar_modelos.py
 & $python scripts\avaliar_previsoes.py resultados\previsoes\comum_total.parquet
 ```
 
-O treino principal grava no mesmo arquivo de previsões do teste rápido. Os CSVs de métricas e comparações correspondentes ficam em `resultados/metricas/`. Uma diferença negativa de MAE favorece o modelo ou a janela avaliada em relação à referência.
+The default experiment and the reduced experiment use the same prediction output file.
 
-### Experimentos adicionais
+Chronological cutoff dates are controlled by `configs/experimento.yaml`. When dates are not specified, the script determines the cutoffs from the common sample.
 
-Execute cada comando conforme a pergunta que quiser investigar:
+If an experimental set is empty, adjust the cutoff dates to ensure that day-30 observations are available for training and validation videos before the corresponding subsequent periods.
+
+### 10.2. Complementary Scenarios
 
 ```powershell
 & $python scripts\treinar_modelos.py --amostra por_janela
@@ -58,25 +339,24 @@ Execute cada comando conforme a pergunta que quiser investigar:
 & $python scripts\treinar_modelos.py --autores-novos
 ```
 
-Esses comandos usam, respectivamente, todos os vídeos elegíveis para cada janela, estimam o ganho de visualizações que ainda falta até o dia 30 e avaliam autores reservados fora do treino e da validação. Para calcular as métricas, passe o caminho do Parquet exibido ao fim de cada treino para `scripts\avaliar_previsoes.py`.
+These commands evaluate window-specific samples, remaining view growth prediction, and reserved creators, respectively.
 
-## 4. Abrir os notebooks
+To evaluate each scenario, pass the corresponding prediction file to `scripts\avaliar_previsoes.py`.
 
-Abra a pasta do projeto no VS Code com suporte a Jupyter. Em cada notebook, selecione o kernel que usa `.venv\Scripts\python.exe` e execute as células em ordem.
+These scenarios are complementary and should not be confused with the main experimental protocol reported in the article.
 
-1. `notebooks/01_cobertura_e_qualidade.ipynb` mostra a cobertura por dia e o tamanho das amostras. Rode depois da preparação dos dados.
-2. `notebooks/02_dinamica_das_visualizacoes.ipynb` analisa os ganhos diários, os picos, a desaceleração e a transição do dia 29 para o dia 30. Rode depois da preparação dos dados.
-3. `notebooks/03_comparacao_das_previsoes.ipynb` compara os erros por modelo e janela. Rode depois do treinamento. Por padrão, ele lê `comum_total.parquet`; para visualizar outro experimento, ajuste a variável `arquivo` na primeira célula de código.
+## 11. Publication and Citation
 
-## 5. Retreinar com a divisão por criador
+**View Growth Dynamics and Early Popularity Prediction of TikTok Videos**
 
-Use os arquivos `treino.parquet`, `validacao.parquet` e `teste.parquet` já preparados em `dados/divisao_por_criador/`. As proporções são definidas pelos criadores, com estratificação por faixa de seguidores. Esse cenário avalia criadores exclusivos entre conjuntos e não impõe corte cronológico. O script valida identificadores, sobreposição de autores, contadores e compatibilidade com o recorte do YAML antes do treino.
+Sthefany do Socorro Souza da Silva, Kaio Alexandre Silva Lima, and Tiago Eugenio de Melo (2026).
 
-Na raiz do projeto, execute:
+State University of Amazonas (UEA), Brazil.
 
-```powershell
-.\.venv\Scripts\python.exe scripts\treinar_modelos.py --divisao criador
-.\.venv\Scripts\python.exe scripts\avaliar_previsoes.py resultados\previsoes\criadores_comum_total.parquet
-```
+Preprint: [Zenodo](<ZENODO_DOI_URL>)
 
-O treinamento usa as três janelas, os três conjuntos de atributos e os seis modelos existentes. O YAML deve corresponder à amostra já salva, incluindo o limite de 20 mil seguidores. As previsões ficam em `resultados/previsoes/criadores_comum_total.parquet`. Os CSVs recebem o prefixo `criadores_comum_total` em `resultados/metricas/`. Repetir esse cenário substitui seus próprios resultados. Para visualizar o cenário nos notebooks, atualize os caminhos das previsões e dos CSVs nas células correspondentes.
+## 12. License
+
+The original dataset is distributed under the [Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/) license.
+
+The dataset license is independent of the licensing terms applicable to the source code in this repository.
